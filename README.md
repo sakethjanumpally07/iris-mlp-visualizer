@@ -5,7 +5,7 @@ IRIS_MLP_VISUALIZER
 
 An end-to-end machine learning web application featuring a **Multi-Layer Perceptron (MLP) built from scratch in NumPy** (`4 → 8 → 3` architecture) trained on the Iris dataset, served via **FastAPI**, and paired with an interactive dark-mode SVG neural network visualizer.
 
-**Live Demo:** `https://<your-service-name>.onrender.com`  
+**Live Demo:** `https://iris-mlp-visualizer.onrender.com/`  
 **Repository:** https://github.com/sakethjanumpally07/iris-mlp-visualizer
 
 ---
