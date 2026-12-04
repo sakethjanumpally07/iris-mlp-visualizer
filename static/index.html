@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iris MLP Visualizer</title>
+  <style>
+    :root {
+      --bg-app: #070b14;
+      --bg-panel: #0e1525;
+      --bg-card: #131d33;
+      --border: #1e2b47;
+      --text: #e8eef8;
+      --muted: #8a9bb8;
+      --blue: #2563eb;
+      --cyan: #38bdf8;
+      --purple: #a855f7;
+      --green: #22c55e;
+      --rose: #f43f5e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg-app);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px;
+    }
+
+    .app-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .app-shell { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .section-caps {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .preset-btn {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover { border-color: var(--cyan); }
+    .preset-btn.active {
+      background: var(--blue);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .features-heading {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .slider-block { margin-bottom: 14px; }
+
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    .slider-label-row span:first-child { color: var(--muted); }
+    .slider-label-row span:last-child {
+      color: var(--cyan);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .target-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: 14px 0;
+    }
+
+    .target-card .hint { font-size: 11px; color: var(--muted); }
+    .target-card .value { font-size: 13px; font-weight: 700; color: var(--cyan); margin-top: 2px; }
+
+    .ctrl-btn {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      margin-bottom: 10px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .ctrl-btn:active { transform: scale(0.99); }
+    .btn-forward { background: var(--blue); }
+    .btn-backprop { background: var(--purple); }
+
+    .telemetry {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .metrics-row { display: flex; gap: 28px; }
+    .metric .k { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .metric .v { font-size: 20px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .metric .loss-val { color: #f59e0b; }
+
+    .prediction-summary { text-align: right; }
+    .prediction-summary .k { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .prediction-summary .species { font-size: 22px; font-weight: 800; color: var(--green); }
+    .prediction-summary .conf { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+    .graph-container {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      overflow-x: auto;
+    }
+
+    svg { width: 100%; min-width: 680px; height: 470px; display: block; }
+    .layer-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; fill: var(--muted); }
+    .in-label { font-size: 12px; font-weight: 700; fill: var(--muted); }
+    .node-text { font-size: 11px; font-weight: 800; fill: #ffffff; }
+    .out-species { font-size: 13px; font-weight: 700; }
+
+    .edge { transition: opacity 0.2s ease, stroke-width 0.2s ease; }
+    .edge.dim { opacity: 0.1 !important; }
+    .edge.pulse { opacity: 1 !important; stroke-width: 3.4 !important; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="panel">
+      <div class="section-caps">Load Typical Sample</div>
+      <div class="preset-grid">
+        <button class="preset-btn active" data-preset="Setosa">Setosa</button>
+        <button class="preset-btn" data-preset="Versicolor">Versicolor</button>
+        <button class="preset-btn" data-preset="Virginica">Virginica</button>
+      </div>
+
+      <div class="features-heading">⚡ Features (cm)</div>
+
+      <div class="slider-block">
+        <div class="slider-label-row">
+          <span>Sepal Length</span>
+          <span id="disp-sepal_length">5.1</span>
+        </div>
+        <input type="range" id="sepal_length" min="4.0" max="8.0" step="0.1" value="5.1" />
+      </div>
+
+      <div class="slider-block">
+        <div class="slider-label-row">
+          <span>Sepal Width</span>
+          <span id="disp-sepal_width">3.5</span>
+        </div>
+        <input type="range" id="sepal_width" min="2.0" max="4.5" step="0.1" value="3.5" />
+      </div>
+
+      <div class="slider-block">
+        <div class="slider-label-row">
+          <span>Petal Length</span>
+          <span id="disp-petal_length">1.4</span>
+        </div>
+        <input type="range" id="petal_length" min="1.0" max="7.0" step="0.1" value="1.4" />
+      </div>
+
+      <div class="slider-block">
+        <div class="slider-label-row">
+          <span>Petal Width</span>
+          <span id="disp-petal_width">0.2</span>
+        </div>
+        <input type="range" id="petal_width" min="0.1" max="2.6" step="0.1" value="0.2" />
+      </div>
+
+      <div class="target-card">
+        <div class="hint">True Species (Target):</div>
+        <div class="value" id="target-species">Setosa</div>
+      </div>
+
+      <button class="ctrl-btn btn-forward" id="btn-forward">▷ Animate Forward Pass</button>
+      <button class="ctrl-btn btn-backprop" id="btn-backprop">↻ Animate Backprop (Train)</button>
+    </aside>
+
+    <main class="panel">
+      <div class="telemetry">
+        <div class="metrics-row">
+          <div class="metric">
+            <div class="k">Epochs</div>
+            <div class="v" id="stat-epochs">500</div>
+          </div>
+          <div class="metric">
+            <div class="k">Cross-Entropy Loss</div>
+            <div class="v loss-val" id="stat-loss">0.1200</div>
+          </div>
+        </div>
+        <div class="prediction-summary">
+          <div class="k">Network Prediction</div>
+          <div>
+            <span class="species" id="stat-prediction">Setosa</span>
+            <span class="conf" id="stat-confidence">(99.0%)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="graph-container">
+        <svg id="network-svg" viewBox="0 0 760 470" aria-label="Iris Neural Network Graph">
+          <text x="125" y="32" text-anchor="middle" class="layer-title">INPUT LAYER</text>
+          <text x="390" y="32" text-anchor="middle" class="layer-title">HIDDEN LAYER (RELU)</text>
+          <text x="630" y="32" text-anchor="middle" class="layer-title">OUTPUT LAYER (SOFTMAX)</text>
+          <g id="edges-group"></g>
+          <g id="nodes-group"></g>
+        </svg>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const FEATURE_KEYS = ["sepal_length", "sepal_width", "petal_length", "petal_width"];
+    const INPUT_TAGS = ["S.L", "S.W", "P.L", "P.W"];
+    const SPECIES_LIST = ["Setosa", "Versicolor", "Virginica"];
+
+    let presets = {
+      Setosa: { sepal_length: 5.1, sepal_width: 3.5, petal_length: 1.4, petal_width: 0.2, true_species: "Setosa" },
+      Versicolor: { sepal_length: 7.0, sepal_width: 3.2, petal_length: 4.7, petal_width: 1.4, true_species: "Versicolor" },
+      Virginica: { sepal_length: 6.3, sepal_width: 3.3, petal_length: 6.0, petal_width: 2.5, true_species: "Virginica" },
+    };
+
+    let W1 = null;
+    let W2 = null;
+    let hiddenSize = 8;
+    let epochs = 500;
+    let loss = 0.12;
+    let animating = false;
+
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    function getPayload() {
+      const payload = {};
+      for (const key of FEATURE_KEYS) {
+        payload[key] = parseFloat(document.getElementById(key).value);
+      }
+      return payload;
+    }
+
+    function setSliders(values, targetSpecies = null) {
+      for (const key of FEATURE_KEYS) {
+        if (values[key] !== undefined) {
+          document.getElementById(key).value = values[key];
+          document.getElementById(`disp-${key}`).textContent = Number(values[key]).toFixed(1);
+        }
+      }
+      if (targetSpecies) {
+        document.getElementById("target-species").textContent = targetSpecies;
+      }
+    }
+
+    function renderNetwork(result) {
+      const edgesGroup = document.getElementById("edges-group");
+      const nodesGroup = document.getElementById("nodes-group");
+      edgesGroup.innerHTML = "";
+      nodesGroup.innerHTML = "";
+
+      const hCount = (result.hidden_nodes && result.hidden_nodes.length) || hiddenSize;
+      const inCoords = [0, 1, 2, 3].map((i) => ({ x: 135, y: 95 + i * 92 }));
+      const hidCoords = Array.from({ length: hCount }, (_, i) => ({
+        x: 390,
+        y: 62 + (i * (370 / Math.max(1, hCount - 1))),
+      }));
+      const outCoords = [0, 1, 2].map((i) => ({ x: 630, y: 125 + i * 105 }));
+
+      inCoords.forEach((src, i) => {
+        hidCoords.forEach((dst, j) => {
+          const w = W1 && W1[i] && W1[i][j] !== undefined ? W1[i][j] : 0.4;
+          const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          line.setAttribute("x1", src.x + 20);
+          line.setAttribute("y1", src.y);
+          line.setAttribute("x2", dst.x - 19);
+          line.setAttribute("y2", dst.y);
+          line.setAttribute("stroke", w >= 0 ? "#22d3ee" : "#f43f5e");
+          line.setAttribute("stroke-width", Math.max(0.7, Math.min(2.8, Math.abs(w) * 1.3)).toFixed(1));
+          line.setAttribute("opacity", Math.max(0.16, Math.min(0.72, Math.abs(w) * 0.42)).toFixed(2));
+          line.setAttribute("class", "edge edge-l1");
+          edgesGroup.appendChild(line);
+        });
+      });
+
+      hidCoords.forEach((src, i) => {
+        outCoords.forEach((dst, j) => {
+          const w = W2 && W2[i] && W2[i][j] !== undefined ? W2[i][j] : 0.4;
+          const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          line.setAttribute("x1", src.x + 19);
+          line.setAttribute("y1", src.y);
+          line.setAttribute("x2", dst.x - 22);
+          line.setAttribute("y2", dst.y);
+          line.setAttribute("stroke", w >= 0 ? "#38bdf8" : "#fb7185");
+          line.setAttribute("stroke-width", Math.max(0.7, Math.min(2.8, Math.abs(w) * 1.3)).toFixed(1));
+          line.setAttribute("opacity", Math.max(0.16, Math.min(0.72, Math.abs(w) * 0.42)).toFixed(2));
+          line.setAttribute("class", "edge edge-l2");
+          edgesGroup.appendChild(line);
+        });
+      });
+
+      inCoords.forEach((pt, i) => {
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        lbl.setAttribute("x", pt.x - 30);
+        lbl.setAttribute("y", pt.y + 4);
+        lbl.setAttribute("text-anchor", "end");
+        lbl.setAttribute("class", "in-label");
+        lbl.textContent = INPUT_TAGS[i];
+        g.appendChild(lbl);
+
+        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", pt.x);
+        c.setAttribute("cy", pt.y);
+        c.setAttribute("r", 20);
+        c.setAttribute("fill", "#0a192f");
+        c.setAttribute("stroke", "#38bdf8");
+        c.setAttribute("stroke-width", "2.4");
+        g.appendChild(c);
+
+        const v = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        v.setAttribute("x", pt.x);
+        v.setAttribute("y", pt.y + 4);
+        v.setAttribute("text-anchor", "middle");
+        v.setAttribute("class", "node-text");
+        v.textContent = Number(result.input_nodes[i]).toFixed(1);
+        g.appendChild(v);
+        nodesGroup.appendChild(g);
+      });
+
+      hidCoords.forEach((pt, i) => {
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", pt.x);
+        c.setAttribute("cy", pt.y);
+        c.setAttribute("r", 19);
+        c.setAttribute("fill", "#1c1130");
+        c.setAttribute("stroke", "#a855f7");
+        c.setAttribute("stroke-width", "2.2");
+        g.appendChild(c);
+
+        const v = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        v.setAttribute("x", pt.x);
+        v.setAttribute("y", pt.y + 4);
+        v.setAttribute("text-anchor", "middle");
+        v.setAttribute("class", "node-text");
+        v.textContent = Number(result.hidden_nodes[i] ?? 0).toFixed(2);
+        g.appendChild(v);
+        nodesGroup.appendChild(g);
+      });
+
+      outCoords.forEach((pt, i) => {
+        const isWinner = i === result.class_id;
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", pt.x);
+        c.setAttribute("cy", pt.y);
+        c.setAttribute("r", 22);
+        c.setAttribute("fill", isWinner ? "#092618" : "#151e32");
+        c.setAttribute("stroke", isWinner ? "#22c55e" : "#475569");
+        c.setAttribute("stroke-width", isWinner ? "3" : "2");
+        g.appendChild(c);
+
+        const v = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        v.setAttribute("x", pt.x);
+        v.setAttribute("y", pt.y + 4);
+        v.setAttribute("text-anchor", "middle");
+        v.setAttribute("class", "node-text");
+        v.textContent = Number(result.output_nodes[i] ?? 0).toFixed(2);
+        g.appendChild(v);
+
+        const sp = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        sp.setAttribute("x", pt.x + 32);
+        sp.setAttribute("y", pt.y + 5);
+        sp.setAttribute("class", "out-species");
+        sp.style.fill = isWinner ? "#22c55e" : "#cbd5e1";
+        sp.textContent = SPECIES_LIST[i];
+        g.appendChild(sp);
+        nodesGroup.appendChild(g);
+      });
+    }
+
+    async function predictNow() {
+      const res = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getPayload()),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      document.getElementById("stat-prediction").textContent = data.prediction;
+      document.getElementById("stat-confidence").textContent = `(${data.confidence_pct}%)`;
+      renderNetwork(data);
+      return data;
+    }
+
+    async function animateForward() {
+      if (animating) return;
+      animating = true;
+      const edges = document.querySelectorAll(".edge");
+      edges.forEach((e) => { e.classList.add("dim"); e.classList.remove("pulse"); });
+
+      document.querySelectorAll(".edge-l1").forEach((e) => { e.classList.remove("dim"); e.classList.add("pulse"); });
+      await sleep(300);
+
+      document.querySelectorAll(".edge-l1").forEach((e) => e.classList.remove("pulse"));
+      document.querySelectorAll(".edge-l2").forEach((e) => { e.classList.remove("dim"); e.classList.add("pulse"); });
+      await sleep(300);
+
+      await predictNow();
+      await sleep(200);
+      edges.forEach((e) => { e.classList.remove("dim"); e.classList.remove("pulse"); });
+      animating = false;
+    }
+
+    async function animateBackprop() {
+      if (animating) return;
+      animating = true;
+      const edges = document.querySelectorAll(".edge");
+      edges.forEach((e) => e.classList.add("dim"));
+
+      let simLoss = Math.max(0.8, loss);
+      for (let step = 1; step <= 8; step++) {
+        epochs += 10;
+        simLoss = Math.max(0.05, simLoss * 0.78);
+        document.getElementById("stat-epochs").textContent = String(epochs);
+        document.getElementById("stat-loss").textContent = simLoss.toFixed(4);
+
+        document.querySelectorAll(".edge-l2").forEach((e) => { e.classList.remove("dim"); e.classList.add("pulse"); });
+        await sleep(110);
+        document.querySelectorAll(".edge-l2").forEach((e) => e.classList.remove("pulse"));
+        document.querySelectorAll(".edge-l1").forEach((e) => { e.classList.remove("dim"); e.class.add("pulse"); });
+        await sleep(110);
+        document.querySelectorAll(".edge-l1").forEach((e) => e.classList.remove("pulse"));
+      }
+
+      loss = simLoss;
+      await predictNow();
+      edges.forEach((e) => e.classList.remove("dim"));
+      animating = false;
+    }
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const key = btn.dataset.preset;
+        if (presets[key]) {
+          setSliders(presets[key], presets[key].true_species || key);
+          await animateForward();
+        }
+      });
+    });
+
+    FEATURE_KEYS.forEach((key) => {
+      document.getElementById(key).addEventListener("input", async (e) => {
+        document.getElementById(`disp-${key}`).textContent = Number(e.target.value).toFixed(1);
+        await predictNow();
+      });
+    });
+
+    document.getElementById("btn-forward").addEventListener("click", animateForward);
+    document.getElementById("btn-backprop").addEventListener("click", animateBackprop);
+
+    (async function init() {
+      try {
+        const res = await fetch("/api/meta");
+        if (res.ok) {
+          const meta = await res.json();
+          if (meta.presets && Object.keys(meta.presets).length) presets = meta.presets;
+          if (meta.hidden_size) hiddenSize = meta.hidden_size;
+          if (meta.epochs) epochs = meta.epochs;
+          if (meta.loss !== undefined) loss = meta.loss;
+          W1 = meta.W1 || null;
+          W2 = meta.W2 || null;
+          document.getElementById("stat-epochs").textContent = String(epochs);
+          document.getElementById("stat-loss").textContent = Number(loss).toFixed(4);
+        }
+      } catch (_) {}
+
+      setSliders(presets.Setosa, "Setosa");
+      await predictNow();
+    })();
+  </script>
+</body>
+</html>
